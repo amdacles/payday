@@ -15,7 +15,7 @@ const rice = (x, y, k) => s('path', { class: 'tuft', d: `M${r1(x)} ${y}C${r1(x -
 
 class Scene {
   constructor({ say, poke }) {                                                                  // say(day number) → the words for that day · poke() → the next true fact
-    this.say = say; this.land = s('svg', { class: 'land', 'aria-hidden': 'true' }); this.kaloy = new window.Kaloy({ label: '' }).ready('walk1', 'walk2', 'eat', 'jump', 'stand-blink'); this.x = 0
+    this.say = say; this.land = s('svg', { class: 'land', 'aria-hidden': 'true' }); this.kaloy = new window.Kaloy({ label: '' }).ready('walk1', 'walk2', 'eat', 'jump', 'stand-blink', 'left-walk1', 'left-walk2', 'left-stand'); this.x = 0
     const el = (t, c, a = {}) => { const e = document.createElement(t); e.className = c; for (const k in a) e.setAttribute(k, a[k]); return e }
     this.el = el('div', 'world'); this.track = el('div', 'track', { role: 'slider', tabindex: '0', 'aria-label': 'The days until payday', 'aria-valuemin': '0' })
     this.him = el('button', 'him', { type: 'button', 'aria-label': 'Kaloy. Tap for a tip' }); this.him.append(this.kaloy.el); this.bubble = el('div', 'bubble', { role: 'status' }); this.words = el('span', ''); this.bubble.append(this.words)
@@ -48,25 +48,27 @@ class Scene {
       const most = Math.max(1, ...d.load.map(l => l.amount)); d.load.forEach((l, i) => { if (l.amount > 0 && i < d.days) { const b = bundle(this.x0 + Math.max(i, .35) * this.step, road + 3, .62 + .5 * Math.sqrt(l.amount / most), l.late); b.dataset.day = i; L.append(b) } })
     }
     this.track.setAttribute('aria-valuemax', d.days ?? 0); this.track.setAttribute('aria-valuenow', 0); this.track.setAttribute('aria-valuetext', d.days != null ? this.say(0) : 'No payday yet')
-    if (!this.talking) { this.x = 0; this.place() }
+    if (!this.talking) { this.x = 0; this.rest() }
   }
   dayAt(cx) { const r = this.el.getBoundingClientRect(); return Math.max(0, Math.min(this.d.days ?? 0, Math.round((cx - r.left - this.x0) / this.step))) }
-  place() { this.him.style.transform = `translateX(${r1(this.x)}px)${this.left ? ' scaleX(-1)' : ''}`; if (this.bubble.classList.contains('on')) this.tail() }
+  place() { this.him.style.transform = `translateX(${r1(this.x)}px)`; if (this.bubble.classList.contains('on')) this.tail() }
   tail() { const w = this.bubble.offsetWidth, c = this.x + this.x0 * .56, l = Math.max(16, Math.min(this.w - 16 - w, c - w * .4)); this.bubble.style.transform = `translateX(${r1(l)}px)`; this.bubble.style.setProperty('--tail', `${r1(Math.max(18, Math.min(w - 18, c - l)))}px`) }
+  // standing still he looks to the middle: right from the left half of the road, left from the right half
+  rest() { this.kaloy.turn(this.x + this.him.clientWidth / 2 > this.w / 2); this.place() }
   // he walks to x with his legs moving; frames run only while he is on the way
   go(x) {
-    this.goal = x; if (calm() || document.hidden) { this.x = x; this.left = false; this.place(); return } if (this.busy) return; this.busy = true; this.kaloy.stride(true); let last = performance.now()
+    this.goal = x; if (calm() || document.hidden) { this.x = x; this.rest(); return } if (this.busy) return; this.busy = true; this.kaloy.stride(true); let last = performance.now()
     const tick = now => {
       const dt = Math.min(.04, (now - last) / 1000), gap = this.goal - this.x, v = Math.max(90, Math.min(560, Math.abs(gap) * 5)); last = now
-      if (Math.abs(gap) < 1.5) { this.x = this.goal; this.left = false; this.busy = false; this.kaloy.stride(false); this.place(); return }
-      this.left = gap < 0; this.x += Math.sign(gap) * Math.min(Math.abs(gap), v * dt); this.place(); requestAnimationFrame(tick)
+      if (Math.abs(gap) < 1.5) { this.x = this.goal; this.busy = false; this.rest(); this.kaloy.stride(false); return }
+      this.kaloy.turn(gap < 0); this.x += Math.sign(gap) * Math.min(Math.abs(gap), v * dt); this.place(); requestAnimationFrame(tick)
     }; requestAnimationFrame(tick)
   }
   look(i) { if (this.d?.days == null) return; clearTimeout(this.home); this.kaloy.wake?.(); if (i !== this.at) { this.at = i; this.talk(this.say(i), 0); this.track.setAttribute('aria-valuenow', i); this.track.setAttribute('aria-valuetext', this.say(i)); this.land.querySelectorAll('[data-day]').forEach(b => b.classList.toggle('on', +b.dataset.day === i)) } this.go(Math.min(i * this.step, this.w - this.x0 - 8)) }
   back(wait = 0) { clearTimeout(this.home); this.home = setTimeout(() => { if (this.at == null) return; this.at = null; this.hush(); this.land.querySelectorAll('.on').forEach(b => b.classList.remove('on')); this.go(0) }, wait) }
   talk(text, ms = 6500) { if (!text) return; clearTimeout(this.quiet); this.words.textContent = text; this.bubble.style.width = ''; const r = document.createRange(); r.selectNodeContents(this.words); const tw = r.getBoundingClientRect().width; if (tw) this.bubble.style.width = `${Math.ceil(tw) + 29}px`; this.bubble.classList.add('on'); this.tail(); if (ms) this.quiet = setTimeout(() => this.hush(), ms) }
   hush() { clearTimeout(this.quiet); this.bubble.classList.remove('on') }
-  mouth() { const r = this.him.getBoundingClientRect(); return { x: r.left + r.width * .54, y: r.top + r.height * .44, seen: r.width > 0 && r.bottom > 60 && (this.el.closest('.screen')?.querySelector('.page').getBoundingClientRect().top ?? 1e4) > r.top + r.height * .6 } }
+  mouth() { const r = this.him.getBoundingClientRect(); return { x: r.left + r.width * (this.kaloy.left ? .43 : .54), y: r.top + r.height * .44, seen: r.width > 0 && r.bottom > 60 && (this.el.closest('.screen')?.querySelector('.page').getBoundingClientRect().top ?? 1e4) > r.top + r.height * .6 } }
 }
 window.Scene = Scene
 })()

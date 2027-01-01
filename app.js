@@ -3,7 +3,7 @@
 'use strict'
 if (window.top !== window.self) { document.body.replaceChildren(); return }                        // never run hidden inside another page
 const { Day, Item, Income, Book, Plan, Notes, Money, Line, monthly, yearly } = window.Core, S = window.S, { Kaloy, Scene, ICONS, Art, Sound } = window, NS = 'http://www.w3.org/2000/svg'
-const VERSION = '4', calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches, wait = ms => new Promise(r => setTimeout(r, ms))
+const VERSION = '5', calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches, wait = ms => new Promise(r => setTimeout(r, ms))
 // plays a short movement, and never waits longer than it should (a phone pauses movements while the app is in the background)
 const play = (el, frames, o) => Promise.race([el.animate(frames, o).finished.catch(() => { }), wait(o.duration + (o.delay || 0) + 80)])
 
@@ -24,7 +24,7 @@ const KIND = { bill: 'Bill', subscription: 'Subscription', loan: 'Loan' }, EVERY
 const RULE = { everyTwoWeeks: 'Every 2 weeks', twice: 'Twice a month', monthly: 'Once a month', weekly: 'Every week', once: 'One time' }, LIKE = { everyTwoWeeks: 'Like every second Friday', twice: 'Like the 15th and the 30th' }
 // late: its day is gone and he did not move it to a payday that is still to come · now: this payday's money pays it
 const isLate = x => !x.auto && x.due < S.today && !(x.pay && x.pay > S.today), isNow = (x, p) => !p || Item.isNow(x, p), asks = x => Item.asks(x, S.today)
-const plan = () => Plan.now(S.book, S.today), toGo = p => Math.max(1, Day.between(S.today, p.next)), lean = (md, over) => new Kaloy({ label: '', over }).mood(md)
+const plan = () => Plan.now(S.book, S.today), toGo = p => Math.max(1, Day.between(S.today, p.next)), lean = (md, over, left = true) => new Kaloy({ label: '', over, left }).mood(md)          // he leans on the right side and looks left; `false` = he stands on the left or in the middle
 const btn = (text, on, cls = '') => h('button', { type: 'button', class: 'btn ' + cls, onclick: on }, text)
 const stage = (p, today = S.today) => { if (!p) return 2; if (p.start === today) return 4; const t = Day.between(p.start, today) / Math.max(1, Day.between(p.start, p.next)); return t < .3 ? 0 : t < .5 ? 1 : t < .75 ? 2 : 3 }
 
@@ -69,7 +69,7 @@ let toastOff
 const here = () => { const k = sheets.length ? sheets.at(-1).k : tab === 'home' ? scene.kaloy : bandK; if (!k?.el.isConnected) return null; return sheets.length || (tab === 'home' ? scene.mouth().seen : document.documentElement.classList.contains('under') ? k.el.getBoundingClientRect().top > 90 : screens[tab].scrollTop < 40) ? k : null }
 const tell = (text, undo, md) => {
   const mark = undo === true ? S.undo.at(-1) : undo; if (mark !== S.undo.at(-1)) undo = false
-  clearTimeout(toastOff); document.querySelector('.toast')?.remove(); const own = here() ? null : lean(md || 'peek', 104), t = h('div', { class: 'toast', role: 'status' }, own?.el, h('p', null, text), undo && h('button', { type: 'button', onclick: () => { t.remove(); if (S.undo.at(-1) === mark) { S.back(); Sound.play('undo') } } }, 'Undo'))
+  clearTimeout(toastOff); document.querySelector('.toast')?.remove(); const own = here() ? null : lean(md || 'peek', 104, false), t = h('div', { class: 'toast', role: 'status' }, own?.el, h('p', null, text), undo && h('button', { type: 'button', onclick: () => { t.remove(); if (S.undo.at(-1) === mark) { S.back(); Sound.play('undo') } } }, 'Undo'))
   ;(sheets.at(-1)?.d || app).append(t); if (!calm()) t.animate([{ transform: 'translateY(16px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 220, easing: 'cubic-bezier(.22,1,.36,1)' })
   toastOff = setTimeout(() => t.remove(), undo ? 7000 : 4500); return own || here()
 }
@@ -364,7 +364,7 @@ const planTab = () => {
 const routine = p0 => {
   const open = () => Book.open(S.book).filter(x => (!x.auto || asks(x)) && plan() && isNow(x, plan())), steps = ['in', open().length && 'bills', S.book.goals.some(g => g.per > 0) && 'save', 'end'].filter(Boolean); let i = 0, k
   let since = 0; const next = () => { if (performance.now() - since < 300) return; since = performance.now(); i++; s.redraw(); s.d.querySelector('.body').scrollTop = 0; if (steps[i] === 'end') { S.ui.routine = p0.start; S.saveUI(); draw(); rain(); Sound.play('payday'); k.hop(2) } else k.pop() }
-  let s; s = sheet({ title: 'Payday', no: 'Close', body: close => { const at = steps[i], p = plan(); if (!p) return [h('p', null, 'Add your payday first.')]; k = s ? s.k = lean({ in: 'ok', bills: 'point', save: 'ok', end: 'yes' }[at], 220) : lean('ok', 220); const top = h('p', { class: 'note c' }, `Step ${i + 1} of ${steps.length}`), on = (...x) => h('div', { class: 'card low stand' }, k.el, ...x)
+  let s; s = sheet({ title: 'Payday', no: 'Close', body: close => { const at = steps[i], p = plan(); if (!p) return [h('p', null, 'Add your payday first.')]; k = s ? s.k = lean({ in: 'ok', bills: 'point', save: 'ok', end: 'yes' }[at], 220, false) : lean('ok', 220, false); const top = h('p', { class: 'note c' }, `Step ${i + 1} of ${steps.length}`), on = (...x) => h('div', { class: 'card low stand' }, k.el, ...x)
     if (at === 'in') return [top, h('h2', { class: 'c' }, 'Did Your Pay Come In?'), on(h('div', { class: 'keys' }, S.book.income.filter(x => Income.days(x, p.start, p.start).length).map(x => h('div', null, h('span', null, x.name), h('b', { class: 'n' }, m(x.amount)))))), btn('Yes, It Came In', next, 'wide'), btn('The Amount Is Different', () => cameForm(p.start), 'quiet wide')]
     if (at === 'bills') { const l = open(); return [top, h('h2', { class: 'c' }, l.length ? 'Pay What’s Due' : 'All Bills Paid!'), h('p', { class: 'note c' }, l.length ? 'Pay in your bank or wallet app, then tick it here. Some can wait for their day.' : 'Nothing else is due before your next payday.'), on(l.length ? h('div', { class: 'list' }, l.map(x => row(x))) : h('p', { class: 'c' }, 'Nothing left to tick.')), btn('Next', next, 'wide')] }
     if (at === 'save') return [top, h('h2', { class: 'c' }, 'Set Some Aside'), on(S.book.goals.filter(g => g.per > 0).map(g => goalRow(g, p))), btn('Next', next, 'wide')]
