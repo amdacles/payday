@@ -66,7 +66,7 @@ class Scene {
   back(wait = 0) { clearTimeout(this.home); this.home = setTimeout(() => { if (this.at == null) return; this.at = null; this.hush(); this.land.querySelectorAll('.on').forEach(b => b.classList.remove('on')); this.go(0) }, wait) }
   talk(text, ms = 6500) { if (!text) return; clearTimeout(this.quiet); this.words.textContent = text; this.bubble.style.width = ''; const r = document.createRange(); r.selectNodeContents(this.words); const tw = r.getBoundingClientRect().width; if (tw) this.bubble.style.width = `${Math.ceil(tw) + 29}px`; this.bubble.classList.add('on'); this.tail(); if (ms) this.quiet = setTimeout(() => this.hush(), ms) }
   hush() { clearTimeout(this.quiet); this.bubble.classList.remove('on') }
-  mouth() { const r = this.him.getBoundingClientRect(); return { x: r.left + r.width * .54, y: r.top + r.height * .44, seen: r.bottom > 20 && r.width > 0 } }
+  mouth() { const r = this.him.getBoundingClientRect(); return { x: r.left + r.width * .54, y: r.top + r.height * .44, seen: r.width > 0 && r.bottom > 60 && (this.el.closest('.screen')?.querySelector('.page').getBoundingClientRect().top ?? 1e4) > r.top + r.height * .6 } }
 }
 window.Scene = Scene
 })()
