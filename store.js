@@ -2,7 +2,8 @@
 (function () {
 'use strict'
 const { Day, Book, Check, Sample } = window.Core, KEY = 'payday.book', UI = 'payday.ui', AT = 'payday.at', KEEP = 14
-const S = { book: Book.empty(), sample: false, today: Day.now(), ui: { hide: false, hideOpen: false, met: false, routine: '', backup: '', tip: 0, sound: true }, undo: [], problem: '', charged: [], draw: () => { }, tell: () => { } }
+const FRESH = { hide: false, hideOpen: false, met: false, routine: '', backup: '', tip: 0, sound: true, theme: 'auto' }
+const S = { book: Book.empty(), sample: false, today: Day.now(), ui: { ...FRESH }, undo: [], problem: '', charged: [], draw: () => { }, tell: () => { } }
 const get = k => { try { return localStorage.getItem(k) } catch { S.blocked = true; return null } }, NOROOM = 'Not saved: this phone has no room left for Payday. Make a backup in Settings now.'
 const read = t => { try { return Check(JSON.parse(t)) } catch { return null } }
 
@@ -54,7 +55,7 @@ Object.assign(S, {
   swap: (b, say) => { if (S.sample) S.endSample(); const was = JSON.stringify(S.book); S.undo.push(was); if (!Book.isEmpty(S.book)) turn = turn.then(() => Copies.keep(was)).catch(() => { }); S.sample = false; S.book = b; S.problem = ''; S.ui.met = true; S.saveUI(); S.auto(); write(); S.draw(); if (say) S.tell(say, true) },
   startSample: () => { S.sample = true; S.undo = []; S.book = Sample(S.today) },
   endSample: () => { S.sample = false; S.undo = []; const r = get(KEY); S.book = (r && read(r)) || Book.empty(); S.auto() },
-  erase: async () => { S.undo = []; S.sample = false; S.book = Book.empty(); S.problem = ''; S.ui = { hide: false, hideOpen: false, met: false, routine: '', backup: '', tip: 0, sound: true }; await turn; S.ahead = false; for (const k of [KEY, UI, AT, 'payday.damaged']) try { localStorage.removeItem(k) } catch { } await Copies.wipe().catch(() => { }) },
+  erase: async () => { S.undo = []; S.sample = false; S.book = Book.empty(); S.problem = ''; S.ui = { ...FRESH }; await turn; S.ahead = false; for (const k of [KEY, UI, AT, 'payday.damaged']) try { localStorage.removeItem(k) } catch { } await Copies.wipe().catch(() => { }) },
   read
 })
 window.S = S

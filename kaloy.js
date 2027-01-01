@@ -11,24 +11,38 @@ const LOOK = {
   full: { ok: 'stand', happy: 'wave', yes: 'jump', worry: 'worry', think: 'think', sleep: 'sleep', eat: 'eat' },
   over: { ok: 'lean', happy: 'jump', yes: 'jump', worry: 'worry', think: 'think', sleep: 'lean-blink', point: 'point', peek: 'peek', wave: 'wave', eat: 'eat' }
 }
+// the space he needs behind a card: every picture, his hands below the edge, and his soft shadow
+const AREA = k => { const L = Object.values(INFO.lean), p = 10, x = Math.max(W * FACE, ...L.map(l => l.w * l.face)) * k + p, y = Math.max(H * WAIST, ...L.map(l => l.h * l.line)) * k + p; return { x, y, w: x + Math.max(W * (1 - FACE), ...L.map(l => l.w * (1 - l.face))) * k + p, h: y + Math.max(...L.map(l => l.h * (1 - l.line))) * k + p } }
+// a Kaloy that left the screen gives his drawing space back (an iPhone has little of it); he is drawn again when he returns
+const all = new Set(); let later = 0
+const tidy = () => { clearTimeout(later); later = setTimeout(() => { for (const k of all) if (!k.el.isConnected) { k.in.width = k.in.height = 0; k.shown = null; all.delete(k) } }, 1500) }
+const again = () => { if (!document.hidden) for (const k of all) if (k.el.isConnected && k.shown) { k.fit(); k.paint(k.now) } }          // the iPhone may forget a drawing while the app is away
+document.addEventListener('visibilitychange', again); window.addEventListener('pageshow', e => { if (e.persisted) again() })
 class Kaloy {
   // over: how tall he is when he stands behind the edge of a card (his head is the same size in every picture)
+  // He is drawn into ONE canvas with a real size, always on its own layer. Never pictures on top of each other in a box without a size, and no CSS
+  // filter or clip-path on him: on a real iPhone (1 Jan 2027) that repainted only a part of him, so his face and hands went missing.
   constructor({ over = 0, label = 'Kaloy the carabao' } = {}) {
-    this.kind = over ? 'over' : 'full'; this.k = over / H; this.el = document.createElement('span'); this.el.className = 'kaloy ' + this.kind
+    this.kind = over ? 'over' : 'full'; this.el = document.createElement('span'); this.el.className = 'kaloy ' + this.kind
     if (label) { this.el.setAttribute('role', 'img'); this.el.setAttribute('aria-label', label) } else this.el.setAttribute('aria-hidden', 'true')
-    this.in = document.createElement('span'); this.in.className = 'k-in'; this.el.append(this.in); this.pics = {}; this.mood('ok')
+    this.in = document.createElement('canvas'); this.in.className = 'k-in'; this.el.append(this.in); this.pics = {}
+    if (over) { this.hit = document.createElement('span'); this.hit.className = 'k-hit'; this.el.append(this.hit); this.size(over) } else this.fit()
+    all.add(this); tidy(); this.mood('ok')
   }
-  pic(n) {
-    if (this.pics[n]) return this.pics[n]; const i = this.pics[n] = new Image(); i.alt = ''; i.draggable = false; i.decoding = 'sync'; i.src = src(n)
-    if (this.k) {                                                                              // the card's top edge is zero: his body stays above it, his hands come over it
-      const base = n.replace('-blink', ''), l = INFO.lean[base], w = l ? l.w : W, h = l ? l.h : H, line = l ? l.line : WAIST, f = l ? l.face : FACE
-      Object.assign(i.style, { width: `${w * this.k}px`, height: `${h * this.k}px`, left: `${-w * f * this.k}px`, top: `${-h * line * this.k}px` }); if (!l) i.style.clipPath = `inset(-9px -9px ${(1 - line) * 100}% -9px)`
-    }
-    this.in.append(i); return i
+  // how tall he would be standing; what shows is the part above the card
+  size(over) { if (this.k === over / H) return; this.k = over / H; const b = this.box = AREA(this.k), s = this.in.style; Object.assign(this.hit.style, { left: `${-b.x * .7}px`, width: `${b.w * .7}px`, top: `${-b.y * .9}px`, height: `${b.y * .9}px` }); Object.assign(s, { left: `${-b.x}px`, top: `${-b.y}px`, width: `${b.w}px`, height: `${b.h}px`, transformOrigin: `${b.x}px ${b.y}px` }); this.fit(); if (this.now) this.show(this.now) }
+  fit() { const d = this.dpr = Math.min(3, window.devicePixelRatio || 1), b = this.box, f = window.KALOY_SRC ? 1 : .62; this.in.width = Math.round(b ? b.w * d : W * f); this.in.height = Math.round(b ? b.h * d : H * f); this.ctx = this.in.getContext('2d'); this.ctx.imageSmoothingQuality = 'high'; this.shown = null }
+  pic(n) { if (this.pics[n]) return this.pics[n]; const i = this.pics[n] = new Image(); i.decoding = 'sync'; i.src = src(n); return i }
+  // draws one picture. The card's top edge is zero: his body stays above it, his hands come over it
+  paint(n) {
+    if (!this.in.width) { this.fit(); all.add(this) } const i = this.pic(n), c = this.ctx, b = this.box, cv = this.in; c.clearRect(0, 0, cv.width, cv.height); c.save()
+    if (!b) c.drawImage(i, 0, 0, cv.width, cv.height)
+    else { const d = this.dpr, k = this.k, l = INFO.lean[n.replace('-blink', '')], w = l ? l.w : W, h = l ? l.h : H, line = l ? l.line : WAIST, f = l ? l.face : FACE; if (!l) { c.beginPath(); c.rect(0, 0, cv.width, b.y * d); c.clip() } c.shadowColor = 'rgba(20,16,30,.22)'; c.shadowBlur = c.shadowOffsetY = 3 * d; c.drawImage(i, (b.x - w * f * k) * d, (b.y - h * line * k) * d, w * k * d, h * k * d) }
+    c.restore(); this.shown = this.el.dataset.on = n
   }
   // shows one picture. The old one stays until the new one is really there, so he never flickers
   show(n) {
-    if (this.now === n) return; this.now = n; const i = this.pic(n), turn = () => { if (this.now !== n) return; for (const k in this.pics) this.pics[k].classList.toggle('on', k === n) }
+    if (this.now === n && this.shown === n && this.in.width) return; this.now = n; const i = this.pic(n), turn = () => { if (this.now === n && i.naturalWidth) this.paint(n) }
     i.complete && i.naturalWidth ? turn() : i.decode().then(turn, turn)
   }
   ready(...names) { names.forEach(n => this.pic(n)); return this }

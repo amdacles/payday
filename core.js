@@ -405,7 +405,7 @@ const Sample = t => {
   const on = n => Day.plus(t, n), b = Book.empty(), I = (name, amount, n, o = {}) => { const { total: of, ...x } = o, it = Item.make({ name, amount, due: on(n), ...x }); if (of) it.total = of; b.items.push(it) }
   I('Internet', 169900, 1); I('Phone Loan', 250000, 4, { kind: 'loan', left: 8, total: 12 }); I('Electricity', 240000, -1, { about: true }); I('Water', 45000, 9); I('Laptop Installment', 320000, 12, { kind: 'loan', left: 5, total: 12 }); I('Phone Plan', 99900, 17)
   I('Movie App', 54900, 6, { kind: 'subscription', auto: true }); I('Photo Storage', 14900, 11, { kind: 'subscription', auto: true }); I('Design App', 149000, 67, { kind: 'subscription', every: 'year', auto: true })
-  b.income = [Income.make({ amount: 2200000 }), Income.make({ name: 'Logo Project', amount: 350000, rule: { once: { _0: on(-1) } } })]
+  b.income = [Income.make({ amount: 2200000, rule: { everyTwoWeeks: { _0: on(-((Day.weekday(t) + 2) % 7 || 7)) } } }), Income.make({ name: 'Logo Project', amount: 350000, rule: { once: { _0: on(-1) } } })]
   b.budgets = [{ id: uid(), name: 'Food', amount: 350000 }, { id: uid(), name: 'Transport', amount: 120000 }]
   b.goals = [{ id: uid(), name: 'Emergency Fund', target: 5000000, saved: 1850000, per: 150000 }, { id: uid(), name: 'New Lens', target: 2400000, saved: 600000, per: 100000 }]
   Book.spend(b, b.budgets[0].id, 128000, t); Book.spend(b, b.budgets[1].id, 40000, t); Book.lend(b, 'Team lunch', 'Work', 85000, t)
