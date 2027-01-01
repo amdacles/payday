@@ -2,7 +2,7 @@
 (function () {
 'use strict'
 const { Day, Book, Check, Sample } = window.Core, KEY = 'payday.book', UI = 'payday.ui', AT = 'payday.at', KEEP = 14
-const FRESH = { hide: false, hideOpen: false, met: false, routine: '', backup: '', tip: 0, sound: true, theme: 'auto' }
+const FRESH = { hide: false, hideOpen: false, met: false, routine: '', backup: '', tip: 0, sound: true, theme: 'auto', ticked: false }
 const S = { book: Book.empty(), sample: false, today: Day.now(), ui: { ...FRESH }, undo: [], problem: '', charged: [], draw: () => { }, tell: () => { } }
 const get = k => { try { return localStorage.getItem(k) } catch { S.blocked = true; return null } }, NOROOM = 'Not saved: this phone has no room left for Payday. Make a backup in Settings now.'
 const read = t => { try { return Check(JSON.parse(t)) } catch { return null } }
