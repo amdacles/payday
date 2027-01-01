@@ -3,7 +3,7 @@
 'use strict'
 if (window.top !== window.self) { document.body.replaceChildren(); return }                        // never run hidden inside another page
 const { Day, Item, Income, Book, Plan, Notes, Money, Line, monthly, yearly } = window.Core, S = window.S, { Kaloy, Scene, ICONS, Art, Sound } = window, NS = 'http://www.w3.org/2000/svg'
-const VERSION = '5', calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches, wait = ms => new Promise(r => setTimeout(r, ms))
+const VERSION = '6', calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches, wait = ms => new Promise(r => setTimeout(r, ms))
 // plays a short movement, and never waits longer than it should (a phone pauses movements while the app is in the background)
 const play = (el, frames, o) => Promise.race([el.animate(frames, o).finished.catch(() => { }), wait(o.duration + (o.delay || 0) + 80)])
 
@@ -65,12 +65,23 @@ const facts = () => {
 
 // ---- the small message at the bottom, with Undo
 let toastOff
-// who is on the screen now: he does the nodding. A message brings its own Kaloy only when nobody is there
-const here = () => { const k = sheets.length ? sheets.at(-1).k : tab === 'home' ? scene.kaloy : bandK; if (!k?.el.isConnected) return null; return sheets.length || (tab === 'home' ? scene.mouth().seen : document.documentElement.classList.contains('under') ? k.el.getBoundingClientRect().top > 90 : screens[tab].scrollTop < 40) ? k : null }
+// who is on the screen now: he does the nodding. A message brings its own Kaloy only when nobody is there, also not the one on "Can I Buy It?"
+let buyK
+const buying = () => { if (!buyK?.el.isConnected) return null; const r = buyK.el.querySelector('.k-hit').getBoundingClientRect(); return r.bottom > 74 && r.top < innerHeight - 154 ? buyK : null }
+const here = () => { if (!sheets.length && tab === 'home' && !scene.mouth().seen) return buying(); const k = sheets.length ? sheets.at(-1).k : tab === 'home' ? scene.kaloy : bandK; if (!k?.el.isConnected) return null; return sheets.length || (tab === 'home' ? scene.mouth().seen : document.documentElement.classList.contains('under') ? k.el.getBoundingClientRect().top > 90 : screens[tab].scrollTop < 40) ? k : null }
+// on a message he stands on the right, in the widest gap between the words behind him (they stay readable)
+const aside = t => {
+  const b = t.getBoundingClientRect(), half = 36, tall = 56, up = b.top - tall, hit = []
+  for (const w = document.createTreeWalker(screens[tab], 4), r = document.createRange(); w.nextNode();) { if (!w.currentNode.data.trim()) continue; r.selectNodeContents(w.currentNode); for (const q of r.getClientRects()) if (q.width > 1 && q.bottom > up && q.top < b.top) hit.push([q.left, q.right]) }
+  for (const e of screens[tab].querySelectorAll('.ic')) { const q = e.getBoundingClientRect(); if (q.width && q.bottom > up && q.top < b.top) hit.push([q.left, q.right]) }
+  let best = 0, least = 1e9; for (let x = b.right - 52; x >= b.left + b.width * .56; x -= 4) { const over = hit.reduce((n, [l, r]) => n + Math.max(0, Math.min(r, x + half) - Math.max(l, x - half)), 0); if (over < least - .5) { least = over; best = x } }
+  return Math.round(best - b.left)
+}
 const tell = (text, undo, md) => {
   const mark = undo === true ? S.undo.at(-1) : undo; if (mark !== S.undo.at(-1)) undo = false
-  clearTimeout(toastOff); document.querySelector('.toast')?.remove(); const own = here() ? null : lean(md || 'peek', 104, false), t = h('div', { class: 'toast', role: 'status' }, own?.el, h('p', null, text), undo && h('button', { type: 'button', onclick: () => { t.remove(); if (S.undo.at(-1) === mark) { S.back(); Sound.play('undo') } } }, 'Undo'))
+  clearTimeout(toastOff); document.querySelector('.toast')?.remove(); const own = here() ? null : lean(md || 'peek', 104), t = h('div', { class: 'toast', role: 'status' }, own?.el, h('p', null, text), undo && h('button', { type: 'button', onclick: () => { t.remove(); if (S.undo.at(-1) === mark) { S.back(); Sound.play('undo') } } }, 'Undo'))
   ;(sheets.at(-1)?.d || app).append(t); if (!calm()) t.animate([{ transform: 'translateY(16px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 220, easing: 'cubic-bezier(.22,1,.36,1)' })
+  if (own) own.el.style.left = aside(t) + 'px'
   toastOff = setTimeout(() => t.remove(), undo ? 7000 : 4500); return own || here()
 }
 S.tell = tell
@@ -264,7 +275,7 @@ const sky = p => {
 // "Can I Buy It?": he leans over the card and answers with his whole face
 let chime
 const buyCard = p => {
-  const ask = 'Type a price. I’ll tell you what it does to your days.', k = lean('ok', 158), out = h('p', null, ask), i = money(Money.parse(price) ?? 0, { 'aria-label': 'Price' }), did = btn('I Bought It', () => { const c = i.val(); price = ''; if (ways === 'full') { addSheet('spent', c, ''); return } const n = +months.value, x = Item.make({ kind: 'loan', name: '', amount: each.val() || 0, due: Day.plusMonths(S.today, 1, Day.parts(S.today)[2]), left: n }); itemForm(x, true) }, 'quiet sm wide'); did.hidden = true
+  const ask = 'Type a price. I’ll tell you what it does to your days.', k = buyK = lean('ok', 158), out = h('p', null, ask), i = money(Money.parse(price) ?? 0, { 'aria-label': 'Price' }), did = btn('I Bought It', () => { const c = i.val(); price = ''; if (ways === 'full') { addSheet('spent', c, ''); return } const n = +months.value, x = Item.make({ kind: 'loan', name: '', amount: each.val() || 0, due: Day.plusMonths(S.today, 1, Day.parts(S.today)[2]), left: n }); itemForm(x, true) }, 'quiet sm wide'); did.hidden = true
   const months = pick({ 3: '3 months', 6: '6 months', 9: '9 months', 12: '12 months', 18: '18 months', 24: '24 months', 36: '36 months' }, 6, () => share()), each = money(0, { 'aria-label': 'Each month' }), share = () => { const c = i.val(); each.input.value = c ? Money.plain(Math.ceil(c / +months.value)) : ''; go() }
   const how = h('div', { class: 'how' }), plans = h('div', { class: 'two' }, field('Paid in', months), field('Each month', each)), kind = () => how.replaceChildren(seg({ full: 'All at Once', parts: 'In Payments' }, ways, w => { ways = w; kind(); w === 'parts' ? share() : go() }), ...(ways === 'parts' ? [plans] : [])); kind(); how.hidden = true
   let was = ''; const turn = (md, say) => { if (was === md) return; was = md; k.mood(md); k.pop(); clearTimeout(chime); if (say) chime = setTimeout(() => Sound.play(say), 420) }

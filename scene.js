@@ -15,7 +15,7 @@ const rice = (x, y, k) => s('path', { class: 'tuft', d: `M${r1(x)} ${y}C${r1(x -
 
 class Scene {
   constructor({ say, poke }) {                                                                  // say(day number) → the words for that day · poke() → the next true fact
-    this.say = say; this.land = s('svg', { class: 'land', 'aria-hidden': 'true' }); this.kaloy = new window.Kaloy({ label: '' }).ready('walk1', 'walk2', 'eat', 'jump', 'stand-blink', 'left-walk1', 'left-walk2', 'left-stand'); this.x = 0
+    this.say = say; this.land = s('svg', { class: 'land', 'aria-hidden': 'true' }); this.kaloy = new window.Kaloy({ label: '' }).ready('walk1', 'walk2', 'eat', 'jump', 'stand-blink', 'left-walk1', 'left-walk2'); this.x = 0
     const el = (t, c, a = {}) => { const e = document.createElement(t); e.className = c; for (const k in a) e.setAttribute(k, a[k]); return e }
     this.el = el('div', 'world'); this.track = el('div', 'track', { role: 'slider', tabindex: '0', 'aria-label': 'The days until payday', 'aria-valuemin': '0' })
     this.him = el('button', 'him', { type: 'button', 'aria-label': 'Kaloy. Tap for a tip' }); this.him.append(this.kaloy.el); this.bubble = el('div', 'bubble', { role: 'status' }); this.words = el('span', ''); this.bubble.append(this.words)
@@ -53,8 +53,8 @@ class Scene {
   dayAt(cx) { const r = this.el.getBoundingClientRect(); return Math.max(0, Math.min(this.d.days ?? 0, Math.round((cx - r.left - this.x0) / this.step))) }
   place() { this.him.style.transform = `translateX(${r1(this.x)}px)`; if (this.bubble.classList.contains('on')) this.tail() }
   tail() { const w = this.bubble.offsetWidth, c = this.x + this.x0 * .56, l = Math.max(16, Math.min(this.w - 16 - w, c - w * .4)); this.bubble.style.transform = `translateX(${r1(l)}px)`; this.bubble.style.setProperty('--tail', `${r1(Math.max(18, Math.min(w - 18, c - l)))}px`) }
-  // standing still he looks to the middle: right from the left half of the road, left from the right half
-  rest() { this.kaloy.turn(this.x + this.him.clientWidth / 2 > this.w / 2); this.place() }
+  // standing still he always looks to payday, on the right end of the road; he turns only to walk back
+  rest() { this.kaloy.turn(false); this.place() }
   // he walks to x with his legs moving; frames run only while he is on the way
   go(x) {
     this.goal = x; if (calm() || document.hidden) { this.x = x; this.rest(); return } if (this.busy) return; this.busy = true; this.kaloy.stride(true); let last = performance.now()

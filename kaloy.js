@@ -3,7 +3,7 @@
 (function () {
 'use strict'
 // sizes of the pictures; written by kaloy/cut.py (kaloy/out/info.json). build-phone.mjs stops when they differ
-const INFO = {"size":[515,624],"lean":{"lean":{"w":402,"h":420,"line":0.8942,"face":0.5126},"point":{"w":406,"h":448,"line":0.8383,"face":0.5374},"peek":{"w":425,"h":303,"line":0.9075,"face":0.4917},"left-lean":{"w":402,"h":420,"line":0.8942,"face":0.4884},"left-point":{"w":406,"h":448,"line":0.8383,"face":0.4683},"left-peek":{"w":398,"h":301,"line":0.9067,"face":0.4863}}}
+const INFO = {"size":[515,624],"lean":{"lean":{"w":402,"h":420,"line":0.8942,"face":0.5126},"point":{"w":406,"h":448,"line":0.8383,"face":0.5374},"peek":{"w":425,"h":303,"line":0.9075,"face":0.4917},"left-lean":{"w":402,"h":420,"line":0.8942,"face":0.4884},"left-point":{"w":406,"h":448,"line":0.8383,"face":0.4683}}}
 const [W, H] = INFO.size, FACE = .485, WAIST = .665, BLINK = new Set(['stand', 'lean', 'walk2']), calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches, wait = ms => new Promise(r => setTimeout(r, ms))
 const src = n => window.KALOY_SRC ? window.KALOY_SRC(n) : `kaloy/${n}.webp`
 // which picture goes with which mood: standing in the field or leaning over a card
@@ -13,7 +13,7 @@ const LOOK = {
 }
 // he looks to the middle of the screen: on the left side he faces right, on the right side he faces left (1 Jan 2027). Each has its own drawing, never
 // a mirror: his short horn and his long horn stay on their own side
-const LEFT = new Set(['stand', 'stand-blink', 'walk1', 'walk2', 'walk2-blink', 'wave', 'jump', 'eat', 'think', 'worry', 'lean', 'lean-blink', 'point', 'peek'])
+const LEFT = new Set(['stand', 'stand-blink', 'walk1', 'walk2', 'walk2-blink', 'wave', 'jump', 'eat', 'think', 'worry', 'lean', 'lean-blink', 'point'])
 // the space he needs behind a card: every picture, his hands below the edge, and his soft shadow
 const AREA = k => { const L = Object.values(INFO.lean), p = 10, x = Math.max(W * FACE, ...L.map(l => l.w * l.face)) * k + p, y = Math.max(H * WAIST, ...L.map(l => l.h * l.line)) * k + p; return { x, y, w: x + Math.max(W * (1 - FACE), ...L.map(l => l.w * (1 - l.face))) * k + p, h: y + Math.max(...L.map(l => l.h * (1 - l.line))) * k + p } }
 // a Kaloy that left the screen gives his drawing space back (an iPhone has little of it); he is drawn again when he returns
