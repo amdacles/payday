@@ -120,3 +120,7 @@ dialog.peeks .sheet{position:relative;height:min(calc(100dvh - var(--st) - 92px)
 .sheet header .yes{margin-right:8px}
 /* My Card: one amount to send */
 .cardsum{font-size:42px;margin:2px 0}
+/* more than one card: a box for each */
+.kn{overflow-wrap:anywhere}.sentline{display:flex;align-items:center;gap:10px;font-size:15px;font-weight:500}.sentline i{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;flex:none;background:var(--goodbar);color:#fff}.sentline .ic{width:16px;height:16px}.sentline span{text-wrap:balance}
+.names{display:grid;gap:16px}.cardname{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px;align-items:end}.cardname .ib{height:50px;margin-right:-8px;color:var(--soft)}.cardname:only-child{grid-template-columns:minmax(0,1fr)}
+.sheet header{grid-template-columns:minmax(max-content,1fr) minmax(0,auto) minmax(max-content,1fr)}.sheet header h2{overflow-wrap:anywhere;text-wrap:balance}

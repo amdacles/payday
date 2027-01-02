@@ -29,7 +29,7 @@ const yearly = (e, c) => ({ week: c * 52, twoWeeks: c * 26, month: c * 12, three
 
 // ---- one bill, subscription or loan
 const Item = {
-  // card: it is charged to his credit card. He sends the money himself, so it never pays itself · about: the amount changes each time, so it is a guess until paid (0 = not known yet) · who: someone pays this back · pay: the payday he pays it from, when that is not the one before its due day · part: already paid for this due day
+  // card: it is charged to his credit card. He sends the money himself, so it never pays itself · on: which card, when he has more than one (nothing here = the first one) · about: the amount changes each time, so it is a guess until paid (0 = not known yet) · who: someone pays this back · pay: the payday he pays it from, when that is not the one before its due day · part: already paid for this due day
   make: ({ kind = 'bill', name = '', amount = 0, due, every = 'month', left = null, auto = false, about = false, who = '' }) => {
     const it = { id: uid(), kind, name, amount, due, every, anchor: Day.parts(due)[2], auto, done: false }; if (about) it.about = true; if (who) it.who = who
     if (kind === 'loan' && left != null) { it.left = left; it.total = left }
@@ -115,10 +115,16 @@ const Book = {
   out: (e, start) => Book.from(e) >= start ? e.amount : e.day >= start && e.kept != null ? e.amount - e.kept : 0,
   // the whole price, with the parts paid before
   whole: e => e.amount + (e.had ?? 0),
-  // these bills go on his credit card, the others don't. What is on the card waits for his tick: he sends the money
-  onCard: (b, ids) => { for (const x of b.items) if (x.done) continue; else if (ids.includes(x.id)) { x.card = true; x.auto = false } else delete x.card },
-  // one tap: the money of every card bill of this payday is sent. What has no amount yet stays open
-  send: (b, today) => { const p = Plan.now(b, today); if (!p) return 0; let n = 0; for (const it of Book.open(b).filter(x => x.card && x.amount > 0)) for (let i = 0; i < 400 && !it.done && Item.isNow(it, p); i++) { Book.pay(b, it.id, today); n++ } return n },
+  // his credit cards. Until he adds a second one there is one, without a name, and nothing about it is saved
+  cards: b => b.cards?.length ? b.cards : [{ id: 'card', name: '' }],
+  // the card a bill is charged to (null: none). A bill that doesn't say which, or names one that is gone, is on the first
+  cardOf: (b, x) => { if (!x.card) return null; const l = Book.cards(b); return (l.find(c => c.id === x.on) ?? l[0]).id },
+  // the list as he left it: new names, a new card, one taken away. The bills of a card that is gone stay in the book, on no card
+  setCards: (b, l) => { const at = b.items.map(x => [x, Book.cardOf(b, x)]); b.cards = l.map(c => ({ id: c.id, name: c.name })); for (const [x, c] of at) if (c == null) continue; else if (l.some(y => y.id === c)) x.on = c; else { delete x.card; delete x.on } },
+  // these bills go on this card, the others don't. One that was on another card moves. What is on a card waits for his tick: he sends the money
+  onCard: (b, ids, card = Book.cards(b)[0].id) => { const many = b.cards?.length > 0; for (const x of b.items) if (x.done) continue; else if (ids.includes(x.id)) { x.card = true; x.auto = false; if (many) x.on = card } else if (Book.cardOf(b, x) === card) { delete x.card; delete x.on } },
+  // one tap: the money of every bill on this card is sent, for this payday. What has no amount yet stays open
+  send: (b, today, card = Book.cards(b)[0].id) => { const p = Plan.now(b, today); if (!p) return 0; let n = 0; for (const it of Book.open(b).filter(x => Book.cardOf(b, x) === card && x.amount > 0)) for (let i = 0; i < 400 && !it.done && Item.isNow(it, p); i++) { Book.pay(b, it.id, today); n++ } return n },
   lend: (b, name, who, c, day, ref = '') => { if (c > 0) b.owed.push({ id: uid(), ref, name, who, amount: c, day }) },
   // he got it back, or a part of it: then it is money in again
   back: (b, id, c, day) => { const o = b.owed.find(x => x.id === id); if (!o || o.back || !(c > 0)) return; if (c < o.amount) { o.amount -= c; b.owed.push({ ...o, id: uid(), amount: c, back: day }) } else o.back = day },
@@ -210,9 +216,9 @@ const Plan = {
     }
     return out
   },
-  // his credit card in this pay period: the bills to send money for, how much that is together, what was sent already, and what the next payday sends
-  card: (b, today) => {
-    const p = Plan.now(b, today), on = Book.open(b).filter(x => x.card), ids = new Set(b.items.filter(x => x.card).map(x => x.id)); if (!p) return { now: [], next: [], soon: 0, send: 0, sent: [], done: 0 }
+  // one of his credit cards in this pay period: the bills to send money for, how much that is together, what was sent already, and what the next payday sends
+  card: (b, today, card = Book.cards(b)[0].id) => {
+    const p = Plan.now(b, today), mine = x => Book.cardOf(b, x) === card, on = Book.open(b).filter(mine), ids = new Set(b.items.filter(mine).map(x => x.id)); if (!p) return { now: [], next: [], soon: 0, send: 0, sent: [], done: 0 }
     const now = on.filter(x => Item.isNow(x, p)), sent = b.log.filter(e => e.what === 'paid' && ids.has(e.ref) && e.day <= today && Book.out(e, p.start) > 0)
     const turn = (Plan.ahead(b, today, 1)[1]?.items ?? []).filter(x => x[1] > 0 && on.some(y => y.id === x[0] && !now.includes(y)))
     return { now, next: turn.map(x => on.find(y => y.id === x[0])), soon: sum(turn, x => x[2]), send: sum(now, x => x.amount * (Math.max(1, Item.need(x, p.start, p.next)[0]) - 1) + Item.rest(x)), sent, done: sum(sent, e => Book.out(e, p.start)) }
@@ -388,11 +394,12 @@ const Line = {
 const Check = book => {
   try {
     const near = d => Day.ok(d) && d >= '2000-01-01' && d <= '2199-12-31', int = (n, lo = 0, hi = 1e11) => Number.isSafeInteger(n) && n >= lo && n <= hi, str = s => typeof s === 'string' && s.length <= 300, arr = (a, n) => Array.isArray(a) && a.length <= n
-    if (!book || typeof book !== 'object' || book.version !== 1 || !arr(book.items, 3000) || !arr(book.income, 1000) || !arr(book.budgets, 500) || !arr(book.goals, 500) || !arr(book.log, 40000) || !arr(book.owed ?? [], 5000)) return null
+    if (!book || typeof book !== 'object' || book.version !== 1 || !arr(book.items, 3000) || !arr(book.income, 1000) || !arr(book.budgets, 500) || !arr(book.goals, 500) || !arr(book.log, 40000) || !arr(book.owed ?? [], 5000) || !arr(book.cards ?? [], 50)) return null
     const ids = new Set(), id = s => { if (!str(s) || !s || s.includes(':') || ids.has(s)) return false; ids.add(s); return true }, out = Book.empty()
+    for (const x of book.cards ?? []) { if (!id(x.id) || !str(x.name)) return null; (out.cards ??= []).push({ id: x.id, name: x.name }) }
     for (const x of book.items) {
-      if (!id(x.id) || !KINDS.includes(x.kind) || !str(x.name) || !int(x.amount) || !near(x.due) || !EVERY.includes(x.every) || !int(x.anchor, 1, 31) || (x.left != null && !int(x.left, 0, 999)) || (x.total != null && !int(x.total, 0, 999)) || (x.pay != null && !near(x.pay)) || (x.part != null && !int(x.part)) || (x.who != null && !str(x.who))) return null
-      const it = { id: x.id, kind: x.kind, name: x.name, amount: x.amount, due: x.due, every: x.every, anchor: x.anchor, auto: !!x.auto, done: !!x.done }; if (x.left != null) it.left = x.left; if (x.total != null) it.total = x.total; if (x.about) it.about = true; if (x.pay != null) it.pay = x.pay; if (x.part) it.part = x.part; if (x.who) it.who = x.who; if (x.card) { it.card = true; it.auto = false } out.items.push(it)
+      if (!id(x.id) || !KINDS.includes(x.kind) || !str(x.name) || !int(x.amount) || !near(x.due) || !EVERY.includes(x.every) || !int(x.anchor, 1, 31) || (x.left != null && !int(x.left, 0, 999)) || (x.total != null && !int(x.total, 0, 999)) || (x.pay != null && !near(x.pay)) || (x.part != null && !int(x.part)) || (x.who != null && !str(x.who)) || (x.on != null && !str(x.on))) return null
+      const it = { id: x.id, kind: x.kind, name: x.name, amount: x.amount, due: x.due, every: x.every, anchor: x.anchor, auto: !!x.auto, done: !!x.done }; if (x.left != null) it.left = x.left; if (x.total != null) it.total = x.total; if (x.about) it.about = true; if (x.pay != null) it.pay = x.pay; if (x.part) it.part = x.part; if (x.who) it.who = x.who; if (x.card) { it.card = true; it.auto = false; if (x.on) it.on = x.on } out.items.push(it)
     }
     for (const x of book.income) {
       const t = x.rule && Object.keys(x.rule)[0], v = t && x.rule[t]; if (!id(x.id) || !str(x.name) || !int(x.amount, t === 'once' ? -1e11 : 0) || !v) return null         // once: a pay that was smaller than usual
