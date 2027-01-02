@@ -118,3 +118,5 @@ dialog.peeks .sheet{position:relative;height:min(calc(100dvh - var(--st) - 92px)
 @media (max-width:350px){.facts dd{font-size:14px}.row .sub{white-space:normal}.two .pick{padding-right:8px;padding-left:10px;gap:2px;font-size:14px}}
 @media (max-height:700px){.welcome .hi{padding-top:calc(var(--st) + 20px)}.welcome h1{font-size:30px}.welcome .field2{flex-basis:190px;min-height:150px}}
 .sheet header .yes{margin-right:8px}
+/* My Card: one amount to send */
+.cardsum{font-size:42px;margin:2px 0}
